@@ -1,0 +1,59 @@
+diff --git a/node_modules/react-native/ReactCommon/react/renderer/textlayoutmanager/platform/ios/react/renderer/textlayoutmanager/RCTTextLayoutManager.mm b/node_modules/react-native/ReactCommon/react/renderer/textlayoutmanager/platform/ios/react/renderer/textlayoutmanager/RCTTextLayoutManager.mm
+index 216bb23..0a1cd1a 100644
+--- a/node_modules/react-native/ReactCommon/react/renderer/textlayoutmanager/platform/ios/react/renderer/textlayoutmanager/RCTTextLayoutManager.mm
++++ b/node_modules/react-native/ReactCommon/react/renderer/textlayoutmanager/platform/ios/react/renderer/textlayoutmanager/RCTTextLayoutManager.mm
+@@ -330,6 +330,25 @@ static NSLineBreakMode RCTNSLineBreakModeFromEllipsizeMode(EllipsizeMode ellipsi
+   return unwrapManagedObject(sharedNSAttributedString);
+ }
+ 
++- (CGSize)scaledSize:(const TextLayoutContext &)layoutContext size:(const CGSize &)size {
++  return (CGSize){
++    ceil(size.width * layoutContext.pointScaleFactor) / layoutContext.pointScaleFactor,
++    ceil(size.height * layoutContext.pointScaleFactor) / layoutContext.pointScaleFactor};
++}
++
++- (CGSize)scaledSizeAdjusted:(const TextLayoutContext &)layoutContext size:(const CGSize &)size {
++  CGFloat epsilon = 0.001;
++  return (CGSize){ceil((size.width + epsilon) * layoutContext.pointScaleFactor) / layoutContext.pointScaleFactor,
++                    ceil((size.height + epsilon) * layoutContext.pointScaleFactor) / layoutContext.pointScaleFactor};
++}
++
++- (CGSize)scaledSizeForWrappedText:(const TextLayoutContext &)layoutContext size:(const CGSize &)size {
++  return (CGSize){
++    (ceil(size.width * layoutContext.pointScaleFactor)) / layoutContext.pointScaleFactor,
++    (ceil(size.height * layoutContext.pointScaleFactor) + 1.0) / layoutContext.pointScaleFactor
++  };
++}
++
+ - (TextMeasurement)_measureTextStorage:(NSTextStorage *)textStorage
+                    paragraphAttributes:(ParagraphAttributes)paragraphAttributes
+                          layoutContext:(TextLayoutContext)layoutContext
+@@ -386,9 +405,25 @@ static NSLineBreakMode RCTNSLineBreakModeFromEllipsizeMode(EllipsizeMode ellipsi
+     size.height = enumeratedLinesHeight;
+   }
+ 
+-  size = (CGSize){
+-      ceil(size.width * layoutContext.pointScaleFactor) / layoutContext.pointScaleFactor,
+-      ceil(size.height * layoutContext.pointScaleFactor) / layoutContext.pointScaleFactor};
++  CGSize sizeCopy = size;
++  CGSize sizeOriginal = [self scaledSize:layoutContext size:sizeCopy];
++  CGSize sizeAdjusted = textDidWrap ? [self scaledSizeForWrappedText:layoutContext size:sizeCopy] : sizeOriginal;
++
++  if (sizeOriginal.width != sizeAdjusted.width || sizeOriginal.height != sizeAdjusted.height) {
++    NSLog(@"size bug!");
++    NSLog(@"  textDidWrap: %d", textDidWrap);
++    NSLog(@"  original size: %f, %f", sizeCopy.width, sizeCopy.height);
++    NSLog(@"  scale factor: %f", layoutContext.pointScaleFactor);
++    NSLog(@"  new size: %f, %f", size.width, size.height);
++    NSLog(@"  new adjusted size: %f, %f", sizeAdjusted.width, sizeAdjusted.height);
++  } else {
++    if (textDidWrap) {
++      NSLog(@"no size bug with text wrap");
++    }
++
++  }
++
++  size = sizeAdjusted;
+ 
+   __block auto attachments = TextMeasurement::Attachments{};
+ 
